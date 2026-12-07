@@ -387,6 +387,8 @@ enum nk_symbol_type {
  * \ref nk_clear        | Called at the end of the frame to reset and prepare the context for the next frame
  * \ref nk_free         | Shutdown and free all memory allocated inside the context
  * \ref nk_set_user_data| Utility function to pass user data to draw command
+ * \ref nk_set_display_size | Sets the backend surface size used to keep popups on-screen
+ * \ref nk_set_display_bounds | Sets a display rectangle (non-zero origin) used to keep popups on-screen
  */
 
 #ifdef NK_INCLUDE_DEFAULT_ALLOCATOR
@@ -515,6 +517,48 @@ NK_API void nk_free(struct nk_context*);
  */
 NK_API void nk_set_user_data(struct nk_context*, nk_handle handle);
 #endif
+
+/**
+ * \brief Sets the size of the surface nuklear is drawn into.
+ *
+ * \details
+ * Comboboxes, menus, contextuals and tooltips use this to stay fully visible
+ * instead of being clipped by the OS window / framebuffer. Explicit
+ * `nk_popup_begin` rects are not moved.
+ *
+ * Coordinates must match widget and mouse space (logical window pixels, not
+ * framebuffer pixels on HiDPI). A width or height of 0 disables fitting and is
+ * the default until this is called.
+ *
+ * The value is retained. Call once after `nk_init*` and again whenever the
+ * surface size changes. It does not need to be set every frame.
+ *
+ * ```c
+ * void nk_set_display_size(struct nk_context *ctx, float width, float height);
+ * ```
+ *
+ * \param[in] ctx    Must point to a previously initialized `nk_context` struct
+ * \param[in] width  Surface width in the same space as `nk_input_motion`
+ * \param[in] height Surface height in the same space as `nk_input_motion`
+ */
+NK_API void nk_set_display_size(struct nk_context *ctx, float width, float height);
+
+/**
+ * \brief Sets the rectangle of the surface nuklear is drawn into.
+ *
+ * \details
+ * Same as `nk_set_display_size` but allows a non-zero origin, for example when
+ * the UI is drawn into a sub-rectangle of a window. An empty rectangle
+ * (`w == 0` or `h == 0`) disables fitting.
+ *
+ * ```c
+ * void nk_set_display_bounds(struct nk_context *ctx, struct nk_rect bounds);
+ * ```
+ *
+ * \param[in] ctx     Must point to a previously initialized `nk_context` struct
+ * \param[in] bounds  Surface rectangle in the same space as `nk_input_motion`
+ */
+NK_API void nk_set_display_bounds(struct nk_context *ctx, struct nk_rect bounds);
 /* =============================================================================
  *
  *                                  INPUT
@@ -2616,7 +2660,7 @@ NK_API void nk_spacer(struct nk_context *ctx);
  * Groups are basically windows inside windows. They allow to subdivide space
  * in a window to layout widgets as a group. Almost all more complex widget
  * layouting requirements can be solved using groups and basic layouting
- * fuctionality. Groups just like windows are identified by an unique name and
+ * functionality. Groups just like windows are identified by an unique name and
  * internally keep track of scrollbar offsets by default. However additional
  * versions are provided to directly manage the scrollbar.
  *
@@ -2742,7 +2786,7 @@ NK_API void nk_group_end(struct nk_context*);
 
 /**
  * # # nk_group_scrolled_offset_begin
- * starts a new widget group. requires a previous layouting function to specify
+ * starts a new widget group. Requires a previous layouting function to specify
  * a size. Does not keep track of scrollbar.
  * ```c
  * nk_bool nk_group_scrolled_offset_begin(struct nk_context*, nk_uint *x_offset, nk_uint *y_offset, const char *title, nk_flags flags);
@@ -2885,7 +2929,7 @@ NK_API void nk_group_set_scroll(struct nk_context*, const char *id, nk_uint x_of
  * nk_tree_pop                 | Ends a collapsible UI section
  * nk_tree_state_push          | Start a collapsible UI section with external state management
  * nk_tree_state_image_push    | Start a collapsible UI section with image and label header and external state management
- * nk_tree_state_pop           | Ends a collapsabale UI section
+ * nk_tree_state_pop           | Ends a collapsible UI section
  *
  * # nk_tree_type
  * Flag            | Description
@@ -2909,7 +2953,7 @@ NK_API void nk_group_set_scroll(struct nk_context*, const char *id, nk_uint x_of
  * Parameter   | Description
  * ------------|-----------------------------------------------------------
  * \param[in] ctx     | Must point to an previously initialized `nk_context` struct
- * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapseable UI section or tree node
+ * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapsible UI section or tree node
  * \param[in] title   | Label printed in the tree header
  * \param[in] state   | Initial tree state value out of nk_collapse_states
  *
@@ -2927,7 +2971,7 @@ NK_API void nk_group_set_scroll(struct nk_context*, const char *id, nk_uint x_of
  * Parameter   | Description
  * ------------|-----------------------------------------------------------
  * \param[in] ctx     | Must point to an previously initialized `nk_context` struct
- * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapseable UI section or tree node
+ * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapsible UI section or tree node
  * \param[in] title   | Label printed in the tree header
  * \param[in] state   | Initial tree state value out of nk_collapse_states
  * \param[in] id      | Loop counter index if this function is called in a loop
@@ -2947,7 +2991,7 @@ NK_API void nk_group_set_scroll(struct nk_context*, const char *id, nk_uint x_of
  * Parameter   | Description
  * ------------|-----------------------------------------------------------
  * \param[in] ctx     | Must point to an previously initialized `nk_context` struct
- * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapseable UI section or tree node
+ * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapsible UI section or tree node
  * \param[in] title   | Label printed in the tree header
  * \param[in] state   | Initial tree state value out of nk_collapse_states
  * \param[in] hash    | Memory block or string to generate the ID from
@@ -2972,7 +3016,7 @@ NK_API nk_bool nk_tree_push_hashed(struct nk_context*, enum nk_tree_type, const 
  * Parameter   | Description
  * ------------|-----------------------------------------------------------
  * \param[in] ctx     | Must point to an previously initialized `nk_context` struct
- * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapseable UI section or tree node
+ * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapsible UI section or tree node
  * \param[in] img     | Image to display inside the header on the left of the label
  * \param[in] title   | Label printed in the tree header
  * \param[in] state   | Initial tree state value out of nk_collapse_states
@@ -2993,7 +3037,7 @@ NK_API nk_bool nk_tree_push_hashed(struct nk_context*, enum nk_tree_type, const 
  * Parameter   | Description
  * ------------|-----------------------------------------------------------
  * \param[in] ctx     | Must point to an previously initialized `nk_context` struct
- * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapseable UI section or tree node
+ * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapsible UI section or tree node
  * \param[in] img     | Image to display inside the header on the left of the label
  * \param[in] title   | Label printed in the tree header
  * \param[in] state   | Initial tree state value out of nk_collapse_states
@@ -3014,7 +3058,7 @@ NK_API nk_bool nk_tree_push_hashed(struct nk_context*, enum nk_tree_type, const 
  * Parameter   | Description
  * ------------|-----------------------------------------------------------
  * \param[in] ctx     | Must point to an previously initialized `nk_context` struct
- * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapseable UI section or tree node
+ * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapsible UI section or tree node
  * \param[in] img     | Image to display inside the header on the left of the label
  * \param[in] title   | Label printed in the tree header
  * \param[in] state   | Initial tree state value out of nk_collapse_states
@@ -3028,7 +3072,7 @@ NK_API nk_bool nk_tree_image_push_hashed(struct nk_context*, enum nk_tree_type, 
 
 /**
  * # # nk_tree_pop
- * Ends a collapsabale UI section
+ * Ends a collapsible UI section
  * ```c
  * void nk_tree_pop(struct nk_context*);
  * ```
@@ -3049,7 +3093,7 @@ NK_API void nk_tree_pop(struct nk_context*);
  * Parameter   | Description
  * ------------|-----------------------------------------------------------
  * \param[in] ctx     | Must point to an previously initialized `nk_context` struct after calling `nk_tree_xxx_push_xxx`
- * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapseable UI section or tree node
+ * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapsible UI section or tree node
  * \param[in] title   | Label printed in the tree header
  * \param[in] state   | Persistent state to update
  *
@@ -3068,7 +3112,7 @@ NK_API nk_bool nk_tree_state_push(struct nk_context*, enum nk_tree_type, const c
  * ------------|-----------------------------------------------------------
  * \param[in] ctx     | Must point to an previously initialized `nk_context` struct after calling `nk_tree_xxx_push_xxx`
  * \param[in] img     | Image to display inside the header on the left of the label
- * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapseable UI section or tree node
+ * \param[in] type    | Value from the nk_tree_type section to visually mark a tree node header as either a collapsible UI section or tree node
  * \param[in] title   | Label printed in the tree header
  * \param[in] state   | Persistent state to update
  *
@@ -5595,6 +5639,8 @@ struct nk_popup_state {
     unsigned con_count, con_old;
     unsigned active_con;
     struct nk_rect header;
+    float last_h; /**< last frame's content height; used to flip without a gap */
+    nk_bool pinned_up; /**< keep drop-up once chosen so expand/collapse does not jump */
 };
 
 struct nk_edit_state {
@@ -5804,6 +5850,9 @@ struct nk_context {
     enum nk_button_behavior button_behavior;
     struct nk_configuration_stacks stacks;
     float delta_time_seconds;
+    /** surface nuklear is drawn into, in widget/mouse space.
+     *  `w == 0` or `h == 0` means unset (popup fitting disabled). */
+    struct nk_rect display_bounds;
 
 /* private:
     should only be accessed if you
